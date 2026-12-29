@@ -4,7 +4,7 @@ import streamlit as st
 import plotly.graph_objects as go
 from models import SignOff, UserGoals
 from router_agent import parse_user_input, transcribe_voice_signoff
-from pricing_engine import calculate_fair_wage, get_negotiation_tips
+from pricing_engine import calculate_fair_wage, get_negotiation_tips, save_custom_rate
 from summary_agent import generate_portfolio_summary
 from storage import load_activities, save_activity, load_goals, save_goals
 
@@ -25,7 +25,7 @@ with tab_home:
 
     user_text = st.text_input(
         "What are you up to?",
-        placeholder="e.g., Volunteering at PROP for 2 hours",
+        placeholder="e.g., Baking 24 cupcakes for a neighbor, spent $12 on ingredients, took 3 hours",
     )
     audio_clip = st.audio_input("Or record a quick voice note")
 
@@ -40,10 +40,11 @@ with tab_home:
 
                     if entry.category == "PAID_JOB":
                         wage_info = calculate_fair_wage(entry, goals)
-                        entry.estimated_pay = wage_info["total_pay"]
+                        entry.estimated_pay = wage_info["net_profit"]
                         tips = get_negotiation_tips(entry, wage_info, goals)
                         st.session_state["last_wage_card"] = {
                             "title": entry.title,
+                            "sub_category": entry.sub_category,
                             "wage_info": wage_info,
                             "tips": tips,
                         }
@@ -51,7 +52,7 @@ with tab_home:
                         st.session_state.pop("last_wage_card", None)
 
                     save_activity(entry)
-                    st.success(f"Logged **{entry.title}** ({entry.category}) — {entry.hours} hrs")
+                    st.success(f"Logged **{entry.title}** ({entry.sub_category}) — {entry.hours} hrs")
                     st.rerun()
                 except Exception as e:
                     st.error(f"Something went wrong: {e}")
@@ -59,13 +60,32 @@ with tab_home:
     if "last_wage_card" in st.session_state:
         card = st.session_state["last_wage_card"]
         w = card["wage_info"]
+        unit_label = {"HOURLY": "/hr", "FLAT_RATE": "/job", "PER_ITEM": "/item"}.get(
+            w["pricing_model"], ""
+        )
         with st.container(border=True):
             st.subheader(f"💰 Fair Rate for {card['title']}")
-            col1, col2 = st.columns(2)
-            col1.metric("Recommended Rate", f"${w['hourly_rate']:.2f}/hr")
-            col2.metric("Estimated Total", f"${w['total_pay']:.2f}", f"{w['goal_pct']}% of goal")
+            st.caption(f"Source: {w['tier_used']} | Model: {w['pricing_model']}")
+            col1, col2, col3 = st.columns(3)
+            col1.metric("Suggested Rate", f"${w['unit_rate']:.2f}{unit_label}")
+            col2.metric("Net Profit", f"${w['net_profit']:.2f}", f"{w['goal_pct']}% of goal")
+            col3.metric("True Hourly", f"${w['true_hourly_rate']:.2f}/hr")
+            if w["material_cost"] > 0:
+                st.caption(f"Gross Pay: ${w['gross_pay']:.2f} minus ${w['material_cost']:.2f} supplies.")
+
             st.markdown("**Negotiation Talking Points:**")
             st.markdown(card["tips"])
+
+            with st.expander("⚙️ Adjust & Remember My Rate"):
+                custom_r = st.number_input(
+                    f"My preferred rate for {card['sub_category']} (${unit_label})",
+                    min_value=1.0,
+                    value=float(w["unit_rate"]),
+                    step=1.0,
+                )
+                if st.button("Save as My Default Rate", use_container_width=True):
+                    save_custom_rate(card["sub_category"], custom_r, w["pricing_model"])
+                    st.success(f"Saved ${custom_r:.2f}{unit_label} for {card['sub_category']}!")
 
     pending = [a for a in activities if a.status == "PENDING_SIGNOFF"]
     if pending:
@@ -73,7 +93,7 @@ with tab_home:
         st.subheader(f"🟡 Pending Adult Sign-Off ({len(pending)})")
         for item in pending:
             with st.container(border=True):
-                st.markdown(f"**{item.title}** — {item.organization_or_client} ({item.hours} hrs)")
+                st.markdown(f"**{item.title}** ({item.sub_category}) — {item.organization_or_client} ({item.hours} hrs)")
                 with st.expander("✍️ Hand to Adult for Sign-Off"):
                     st.caption(f"Please confirm {item.hours} hours for **{item.title}**.")
                     v_name = st.text_input("Adult's Full Name", key=f"name_{item.id}")
@@ -108,7 +128,7 @@ with tab_log:
 
     c1, c2, c3 = st.columns(3)
     c1.metric("Total Hours", f"{total_hrs:.1f}")
-    c2.metric("Total Earned", f"${total_pay:.2f}")
+    c2.metric("Net Earned", f"${total_pay:.2f}")
     c3.metric("Verified", f"{verified_cnt}")
 
     category_filter = st.selectbox(
@@ -132,11 +152,15 @@ with tab_log:
             else:
                 badge = "📘 Logged"
 
-            with st.expander(f"{item.title} — {item.organization_or_client} ({item.hours} hrs) | {badge}"):
-                st.write(f"**Category:** {item.category}")
+            with st.expander(f"{item.title} [{item.sub_category}] — {item.hours} hrs | {badge}"):
+                st.write(f"**Category:** {item.category} | **Org/Client:** {item.organization_or_client}")
                 st.write(f"**Date Logged:** {item.created_at.strftime('%b %d, %Y')}")
+                if item.role:
+                    st.write(f"**Role:** {item.role}")
+                if item.achievement:
+                    st.write(f"**Achievement:** 🏆 {item.achievement}")
                 if item.estimated_pay > 0:
-                    st.write(f"**Estimated Pay:** ${item.estimated_pay:.2f}")
+                    st.write(f"**Net Profit:** ${item.estimated_pay:.2f} (Supplies: ${item.material_cost:.2f})")
                 if item.notes:
                     st.write(f"**Notes:** {item.notes}")
                 if item.sign_off:
@@ -144,16 +168,18 @@ with tab_log:
                     if item.sign_off.voice_note_transcript:
                         st.caption(f"Voice transcript: \"{item.sign_off.voice_note_transcript}\"")
 
-        # Export CSV for college apps / school forms
         csv_buffer = io.StringIO()
         writer = csv.writer(csv_buffer)
-        writer.writerow(["Date", "Category", "Title", "Org/Client", "Hours", "Pay ($)", "Status", "Verified By"])
+        writer.writerow(["Date", "Category", "Sub-Category", "Title", "Org/Client", "Role", "Achievement", "Hours", "Net Pay ($)", "Status", "Verified By"])
         for a in activities:
             writer.writerow([
                 a.created_at.strftime("%Y-%m-%d"),
                 a.category,
+                a.sub_category,
                 a.title,
                 a.organization_or_client,
+                a.role,
+                a.achievement,
                 a.hours,
                 f"{a.estimated_pay:.2f}",
                 a.status,
@@ -174,7 +200,6 @@ with tab_goals:
     vol_hours = sum(a.hours for a in activities if a.category == "VOLUNTEER")
     earned_dollars = sum(a.estimated_pay for a in activities if a.category == "PAID_JOB")
 
-    # Plotly Progress Chart
     vol_pct = min(100.0, (vol_hours / goals.volunteer_hours_goal) * 100) if goals.volunteer_hours_goal > 0 else 0
     pay_pct = min(100.0, (earned_dollars / goals.savings_goal_dollars) * 100) if goals.savings_goal_dollars > 0 else 0
 
