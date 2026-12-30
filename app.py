@@ -1,7 +1,6 @@
 import csv
 import io
 import streamlit as st
-import plotly.graph_objects as go
 from models import SignOff, UserGoals
 from router_agent import parse_user_input, transcribe_voice_signoff
 from pricing_engine import calculate_fair_wage, get_negotiation_tips, save_custom_rate
@@ -9,6 +8,19 @@ from summary_agent import generate_portfolio_summary
 from storage import load_activities, save_activity, load_goals, save_goals
 
 st.set_page_config(page_title="YouthChampion (YC)", layout="centered")
+
+# Mobile polish: tighten top padding so the app feels native on phones
+st.markdown(
+    """
+    <style>
+    .block-container {
+        padding-top: 1.5rem;
+        padding-bottom: 2rem;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 st.title("YouthChampion (YC)")
 
@@ -25,7 +37,7 @@ with tab_home:
 
     user_text = st.text_input(
         "What are you up to?",
-        placeholder="e.g., Baking 24 cupcakes for a neighbor, spent $12 on ingredients, took 3 hours",
+        placeholder="e.g., Baking 24 cupcakes for a neighbor, spent $12, took 3 hours",
     )
     audio_clip = st.audio_input("Or record a quick voice note")
 
@@ -66,12 +78,17 @@ with tab_home:
         with st.container(border=True):
             st.subheader(f"💰 Fair Rate for {card['title']}")
             st.caption(f"Source: {w['tier_used']} | Model: {w['pricing_model']}")
-            col1, col2, col3 = st.columns(3)
+            col1, col2 = st.columns(2)
             col1.metric("Suggested Rate", f"${w['unit_rate']:.2f}{unit_label}")
             col2.metric("Net Profit", f"${w['net_profit']:.2f}", f"{w['goal_pct']}% of goal")
-            col3.metric("True Hourly", f"${w['true_hourly_rate']:.2f}/hr")
-            if w["material_cost"] > 0:
-                st.caption(f"Gross Pay: ${w['gross_pay']:.2f} minus ${w['material_cost']:.2f} supplies.")
+            st.caption(
+                f"True Hourly Rate: **${w['true_hourly_rate']:.2f}/hr**"
+                + (
+                    f" (Gross ${w['gross_pay']:.2f} minus ${w['material_cost']:.2f} supplies)"
+                    if w["material_cost"] > 0
+                    else ""
+                )
+            )
 
             st.markdown("**Negotiation Talking Points:**")
             st.markdown(card["tips"])
@@ -126,10 +143,9 @@ with tab_log:
     total_pay = sum(a.estimated_pay for a in activities)
     verified_cnt = sum(1 for a in activities if a.status == "VERIFIED")
 
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Total Hours", f"{total_hrs:.1f}")
+    c1, c2 = st.columns(2)
+    c1.metric("Total Hours", f"{total_hrs:.1f}", f"{verified_cnt} verified")
     c2.metric("Net Earned", f"${total_pay:.2f}")
-    c3.metric("Verified", f"{verified_cnt}")
 
     category_filter = st.selectbox(
         "Filter by category",
@@ -200,28 +216,14 @@ with tab_goals:
     vol_hours = sum(a.hours for a in activities if a.category == "VOLUNTEER")
     earned_dollars = sum(a.estimated_pay for a in activities if a.category == "PAID_JOB")
 
-    vol_pct = min(100.0, (vol_hours / goals.volunteer_hours_goal) * 100) if goals.volunteer_hours_goal > 0 else 0
-    pay_pct = min(100.0, (earned_dollars / goals.savings_goal_dollars) * 100) if goals.savings_goal_dollars > 0 else 0
+    vol_ratio = min(1.0, vol_hours / goals.volunteer_hours_goal) if goals.volunteer_hours_goal > 0 else 0.0
+    pay_ratio = min(1.0, earned_dollars / goals.savings_goal_dollars) if goals.savings_goal_dollars > 0 else 0.0
 
-    fig = go.Figure(
-        go.Bar(
-            x=[vol_pct, pay_pct],
-            y=["Volunteer Hours", "Savings Goal"],
-            orientation="h",
-            text=[
-                f"{vol_hours:.1f} / {goals.volunteer_hours_goal:.0f} hrs ({vol_pct:.0f}%)",
-                f"${earned_dollars:.2f} / ${goals.savings_goal_dollars:.0f} ({pay_pct:.0f}%)",
-            ],
-            textposition="auto",
-            marker_color=["#2E86AB", "#28A745"],
-        )
-    )
-    fig.update_layout(
-        xaxis=dict(range=[0, 100], title="% Complete"),
-        height=240,
-        margin=dict(l=10, r=10, t=10, b=10),
-    )
-    st.plotly_chart(fig, use_container_width=True)
+    with st.container(border=True):
+        st.markdown(f"**Volunteer Hours:** {vol_hours:.1f} / {goals.volunteer_hours_goal:.0f} hrs ({vol_ratio * 100:.0f}%)")
+        st.progress(vol_ratio)
+        st.markdown(f"**Savings Goal:** ${earned_dollars:.2f} / ${goals.savings_goal_dollars:.0f} ({pay_ratio * 100:.0f}%)")
+        st.progress(pay_ratio)
 
     with st.form("goals_form"):
         new_savings = st.number_input(
