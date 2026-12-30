@@ -5,7 +5,13 @@ from models import SignOff, UserGoals
 from router_agent import parse_user_input, transcribe_voice_signoff
 from pricing_engine import calculate_fair_wage, get_negotiation_tips, save_custom_rate
 from summary_agent import generate_portfolio_summary
-from storage import load_activities, save_activity, load_goals, save_goals
+from storage import (
+    load_activities,
+    save_activity,
+    clear_activities,
+    load_goals,
+    save_goals,
+)
 
 st.set_page_config(page_title="YouthChampion (YC)", layout="centered")
 
@@ -134,6 +140,16 @@ with tab_home:
                             item.status = "VERIFIED"
                             save_activity(item)
                             st.rerun()
+
+    if activities:
+        st.divider()
+        with st.expander("🗑️ Clear Activity Log"):
+            st.warning("This will permanently delete all logged activities.")
+            if st.button("Confirm Clear All Entries", use_container_width=True):
+                clear_activities()
+                st.session_state.pop("last_wage_card", None)
+                st.session_state.pop("yc_summary", None)
+                st.rerun()
 
 # ---------------- TAB 2: ACTIVITY LOG ----------------
 with tab_log:
