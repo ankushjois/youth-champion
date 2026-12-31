@@ -73,3 +73,9 @@ def clear_activities() -> None:
     """Clears all saved activities from the local JSON log."""
     _ensure_data_dir()
     ACTIVITIES_FILE.write_text("[]", encoding="utf-8")
+
+
+def clear_activities() -> None:
+    """Clears all saved activities from the local JSON log."""
+    _ensure_data_dir()
+    ACTIVITIES_FILE.write_text("[]", encoding="utf-8")
