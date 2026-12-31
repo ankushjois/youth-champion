@@ -56,3 +56,20 @@ if __name__ == "__main__":
     loaded = load_activities()
     print(f"Saved and loaded {len(loaded)} activity:")
     print(loaded[-1].model_dump_json(indent=2))
+
+
+def clear_activities() -> None:
+    if ACTIVITIES_FILE.exists():
+        ACTIVITIES_FILE.unlink()
+
+
+def clear_activities() -> None:
+    """Clears all saved activities from the local JSON log."""
+    _ensure_data_dir()
+    ACTIVITIES_FILE.write_text("[]", encoding="utf-8")
+
+
+def clear_activities() -> None:
+    """Clears all saved activities from the local JSON log."""
+    _ensure_data_dir()
+    ACTIVITIES_FILE.write_text("[]", encoding="utf-8")
