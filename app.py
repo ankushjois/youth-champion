@@ -1,12 +1,3 @@
-import os
-import streamlit as st
-
-try:
-    if "GEMINI_API_KEY" in st.secrets:
-        os.environ["GEMINI_API_KEY"] = str(st.secrets["GEMINI_API_KEY"]).strip().strip("\"").strip("'")
-except Exception:
-    pass
-
 import csv
 import io
 import streamlit as st
@@ -38,6 +29,9 @@ st.markdown(
 )
 
 st.title("YouthChampion (YC)")
+_k = os.environ.get("GEMINI_API_KEY", "")
+st.caption(f"🔑 Key check: len={len(_k)}, starts={_k[:6]!r}, ends={_k[-4:]!r}")
+
 
 goals = load_goals()
 activities = list(reversed(load_activities()))
