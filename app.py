@@ -3,7 +3,7 @@ import streamlit as st
 
 try:
     if "GEMINI_API_KEY" in st.secrets:
-        os.environ["GEMINI_API_KEY"] = st.secrets["GEMINI_API_KEY"]
+        os.environ["GEMINI_API_KEY"] = str(st.secrets["GEMINI_API_KEY"]).strip().strip("\"").strip("'")
 except Exception:
     pass
 
