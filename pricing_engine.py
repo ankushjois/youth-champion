@@ -1,3 +1,4 @@
+import os
 import json
 import re
 from pathlib import Path
@@ -53,7 +54,7 @@ def save_custom_rate(sub_category: str, rate: float, pricing_model: str) -> None
 
 def _ai_benchmark_rate(entry: ActivityEntry) -> RateBenchmark:
     """Tier 3 fallback: Ask Gemini for a fair market base rate for unusual jobs."""
-    client = genai.Client()
+    client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
     prompt = f"""
     Estimate a reasonable US market base rate for a teen doing this job:
     Title: {entry.title} ({entry.sub_category})
@@ -152,7 +153,7 @@ def calculate_fair_wage(entry: ActivityEntry, goals: UserGoals) -> dict:
 
 def get_negotiation_tips(entry: ActivityEntry, wage_info: dict, goals: UserGoals) -> str:
     """Uses Gemini to turn Python-calculated rates into polite talking points."""
-    client = genai.Client()
+    client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
     unit_label = {"HOURLY": "/hr", "FLAT_RATE": "/job", "PER_ITEM": "/item"}.get(
         wage_info["pricing_model"], ""
     )

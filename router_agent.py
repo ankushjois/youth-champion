@@ -1,3 +1,4 @@
+import os
 from typing import Literal, Optional
 from pydantic import BaseModel
 from google import genai
@@ -51,7 +52,7 @@ def parse_user_input(
     text: Optional[str] = None,
     audio_bytes: Optional[bytes] = None,
 ) -> ActivityEntry:
-    client = genai.Client()
+    client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 
     contents = []
     if text:
@@ -101,7 +102,7 @@ def parse_user_input(
 
 def transcribe_voice_signoff(audio_bytes: bytes) -> str:
     """Transcribes an adult's short voice confirmation."""
-    client = genai.Client()
+    client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
     response = client.models.generate_content(
         model="gemini-3.5-flash-lite",
         contents=[

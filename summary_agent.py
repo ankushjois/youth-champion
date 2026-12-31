@@ -1,3 +1,4 @@
+import os
 from google import genai
 from models import ActivityEntry, UserGoals
 
@@ -9,7 +10,7 @@ def generate_portfolio_summary(
     if not activities:
         return "Log a few activities first so YouthChampion can build your summary!"
 
-    client = genai.Client()
+    client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 
     lines = []
     for a in activities:
