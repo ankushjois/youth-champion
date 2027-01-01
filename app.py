@@ -30,8 +30,6 @@ st.markdown(
 )
 
 st.title("YouthChampion (YC)")
-_k = os.environ.get("GEMINI_API_KEY", "")
-st.caption(f"🔑 Key check: len={len(_k)}, starts={_k[:6]!r}, ends={_k[-4:]!r}")
 
 
 goals = load_goals()
