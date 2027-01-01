@@ -1,3 +1,4 @@
+import re
 import os
 import csv
 import io
@@ -30,10 +31,14 @@ st.markdown(
 )
 
 st.title("YouthChampion (YC)")
+_raw_user = st.query_params.get("user", "guest")
+current_user = re.sub(r"[^a-zA-Z0-9_-]", "", str(_raw_user).strip().lower()) or "guest"
+st.caption(f"👤 Active profile: **{current_user}**")
 
 
-goals = load_goals()
-activities = list(reversed(load_activities()))
+
+goals = load_goals(current_user)
+activities = list(reversed(load_activities(current_user)))
 
 tab_home, tab_log, tab_goals, tab_summary = st.tabs(
     ["🏠 Home", "📋 Log", "🎯 Goals", "✨ Summary"]
@@ -71,7 +76,7 @@ with tab_home:
                     else:
                         st.session_state.pop("last_wage_card", None)
 
-                    save_activity(entry)
+                    save_activity(entry, current_user)
                     st.success(f"Logged **{entry.title}** ({entry.sub_category}) — {entry.hours} hrs")
                     st.rerun()
                 except Exception as e:
@@ -140,7 +145,7 @@ with tab_home:
                                 voice_note_transcript=transcript,
                             )
                             item.status = "VERIFIED"
-                            save_activity(item)
+                            save_activity(item, current_user)
                             st.rerun()
 
     if activities:
@@ -148,7 +153,7 @@ with tab_home:
         with st.expander("🗑️ Clear Activity Log"):
             st.warning("This will permanently delete all logged activities.")
             if st.button("Confirm Clear All Entries", use_container_width=True):
-                clear_activities()
+                clear_activities(current_user)
                 st.session_state.pop("last_wage_card", None)
                 st.session_state.pop("yc_summary", None)
                 st.rerun()
